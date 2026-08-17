@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+sympy
+numpy
+matplotlib
+pydantic
+python-multipart
+jinja2
+
+# 可选（后面需要交互图表时再用）
+# plotly

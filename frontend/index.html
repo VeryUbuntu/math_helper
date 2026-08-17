@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>解析几何与函数交互工作站</title>
+
+    <!-- MathJax 配置 -->
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$']], 
+                displayMath: [['$$', '$$']],
+                processEscapes: true
+            },
+            options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea'] },
+            startup: {
+                pageReady: () => {
+                    console.log('MathJax 引擎准备就绪！');
+                    return MathJax.startup.defaultPageReady();
+                }
+            }
+        };
+    </script>
+    <script id="MathJax-script" async src="https://lib.baomitu.com/mathjax/3.2.2/es5/tex-chtml.js"></script>
+
+    <!-- 全局样式 -->
+    <link rel="stylesheet" href="/static/css/main.css">
+</head>
+<body>
+
+    <!-- 顶部工具栏 -->
+    <div class="toolbar">
+        <button id="dark-mode-toggle" class="toolbar-btn" title="切换暗色模式">
+            <span class="icon-moon">🌙</span>
+            <span class="icon-sun" style="display:none;">☀️</span>
+        </button>
+    </div>
+
+    <div class="container">
+        <h1>解析几何与函数交互工作站 <span class="header-icon">📐</span></h1>
+        
+        <!-- ① 一级学科标签容器 — 由 MathModules 动态生成 -->
+        <div id="category-tabs" class="category-tabs"></div>
+
+        <!-- ② 二级模块标签容器 — 由 MathModules 动态生成 -->
+        <div id="module-tabs" class="tabs"></div>
+
+        <!-- ③ 输入面板容器 — 由 MathModules 动态生成 -->
+        <div id="module-panels"></div>
+
+        <!-- ③ 结果区域：图像 + 指标 + 步骤 -->
+        <div class="result-layout">
+            <div class="image-box">
+                <div id="plot-container"><p class="placeholder-text">图像将在此显示...</p></div>
+                <div class="zoom-tip">💡 提示：支持【滚轮缩放】与【鼠标拖拽】无损漫游。</div>
+            </div>
+            <div class="info-box">
+                <div class="card">
+                    <h3>核心指标</h3>
+                    <div id="quick-results"><p class="placeholder-text">等待计算...</p></div>
+                </div>
+                <div class="card">
+                    <h3>详细演绎步骤</h3>
+                    <div id="steps-res"><p class="placeholder-text">请输入参数...</p></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ④ 学习内容容器 — 由 MathModules 动态生成 -->
+        <div id="module-study"></div>
+    </div>
+
+    <!-- 通知消息容器 -->
+    <div id="notification-container"></div>
+
+    <!-- ============= 核心引擎 ============= -->
+    <script src="/static/js/app.js"></script>
+
+    <!-- ============= 一级学科注册 ============= -->
+    <script src="/static/js/categories.js"></script>
+
+    <!-- ============= 解析几何与函数模块注册 ============= -->
+    <script src="/static/js/modules/quadratic.js"></script>
+    <script src="/static/js/modules/circle.js"></script>
+    <script src="/static/js/modules/inverse.js"></script>
+    <script src="/static/js/modules/trigonometric.js"></script>
+    <script src="/static/js/modules/exponential.js"></script>
+    <script src="/static/js/modules/projection.js"></script>
+
+    <!-- ============= 矩阵与线性代数模块注册 ============= -->
+    <script src="/static/js/modules/la_basic.js"></script>
+    <script src="/static/js/modules/la_echelon.js"></script>
+    <script src="/static/js/modules/la_vectors.js"></script>
+    <script src="/static/js/modules/la_quadratic_form.js"></script>
+    <script src="/static/js/modules/la_space.js"></script>
+
+</body>
+</html>

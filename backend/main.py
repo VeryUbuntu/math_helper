@@ -1,0 +1,350 @@
+"""
+中学数学学习助手 — FastAPI 后端入口
+========================================
+采用模块化架构：
+  - 每个数学模块对应一个 Python 文件（如 quadratic.py, circle.py）
+  - 新增模块只需：
+      1. 创建 Python 模块文件
+      2. 在此文件中 import 并注册路由
+      3. 在前端 js/modules/ 中创建对应的注册文件
+
+启动方式：
+  cd /home/gary/project/math_helper
+  uvicorn backend.main:app --host 0.0.0.0 --port 8001 --reload
+"""
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+import os
+
+# =====================================================================
+# 导入数学计算模块
+# =====================================================================
+from backend.quadratic import QuadraticModule       # 二次函数
+from backend.circle import CircleModule             # 圆
+from backend.inverse import InverseModule           # 反比例函数
+from backend.trigonometric import TrigonometricModule  # 三角函数
+from backend.exponential import ExponentialModule      # 指数函数
+from backend.projection import ProjectionModule        # 投影与视图
+from backend.la_basic import LinearAlgebraBasicModule             # 矩阵基本运算
+from backend.la_echelon import LinearAlgebraEchelonModule         # 初等变换/秩/方程组
+from backend.la_vectors import LinearAlgebraVectorsModule         # 向量组
+from backend.la_quadratic_form import LinearAlgebraQuadraticFormModule  # 相似矩阵与二次型
+from backend.la_space import LinearAlgebraSpaceModule             # 线性空间
+
+# =====================================================================
+# 初始化 FastAPI
+# =====================================================================
+app = FastAPI(title="中学数学学习助手")
+
+# 配置 CORS — 允许局域网内的任何客户端访问
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# =====================================================================
+# 路径设置
+# =====================================================================
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FRONTEND_DIR = os.path.join(BASE_DIR, "frontend")
+
+# =====================================================================
+# 静态文件托管 — 所有 CSS、JS 等静态资源通过 /static/ 路径访问
+# 例如: /static/css/main.css、/static/js/app.js
+# =====================================================================
+app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
+
+# =====================================================================
+# 实例化数学计算模块
+# =====================================================================
+quadratic_module = QuadraticModule()
+circle_module = CircleModule()
+inverse_module = InverseModule()
+trigonometric_module = TrigonometricModule()
+exponential_module = ExponentialModule()
+projection_module = ProjectionModule()
+la_basic_module = LinearAlgebraBasicModule()
+la_echelon_module = LinearAlgebraEchelonModule()
+la_vectors_module = LinearAlgebraVectorsModule()
+la_quadratic_form_module = LinearAlgebraQuadraticFormModule()
+la_space_module = LinearAlgebraSpaceModule()
+
+
+# =====================================================================
+# 🧭 根路由 — 返回前端的 index.html
+# =====================================================================
+@app.get("/")
+async def read_index():
+    index_path = os.path.join(FRONTEND_DIR, "index.html")
+    if os.path.exists(index_path):
+        return FileResponse(index_path)
+    return {"error": f"未找到前端文件: {index_path}"}
+
+
+# =====================================================================
+# 🏥 系统健康检查
+# =====================================================================
+@app.get("/health")
+async def health_check():
+    return {
+        "status": "healthy",
+        "modules": ["quadratic", "circle", "inverse", "trigonometric", "exponential", "projection",
+                    "matrix_add", "matrix_scalar_mul", "matrix_mul", "matrix_inverse",
+                    "elementary_transform", "matrix_rank", "linear_system",
+                    "linear_combination", "linear_dependence", "vector_rank", "vector_space",
+                    "inner_product", "eigen", "similarity", "quadratic_form_standardize", "positive_definite",
+                    "basis_coordinates", "change_of_basis", "linear_transform"]
+    }
+
+
+# =====================================================================
+# 📐 模块一：一元二次方程 / 二次函数
+# =====================================================================
+class QuadraticRequest(BaseModel):
+    a: float = Field(..., description="二次项系数，不能为 0")
+    b: float = Field(..., description="一次项系数")
+    c: float = Field(..., description="常数项")
+
+@app.post("/api/geo/quadratic")
+@app.post("/api/quadratic")
+async def process_quadratic(req: QuadraticRequest):
+    """接收 a, b, c，返回解题步骤和 SVG 图像"""
+    if abs(req.a) < 1e-8:
+        raise HTTPException(status_code=400, detail="系数 a 不能为 0，否则不是二次方程/函数")
+    result = quadratic_module.solve_and_plot(req.a, req.b, req.c)
+    if "error" in result:
+        raise HTTPException(status_code=500, detail=result["error"])
+    return result
+
+
+# =====================================================================
+# 🧊 模块六：投影与视图
+# =====================================================================
+class ProjectionRequest(BaseModel):
+    shape: str = Field(default="cube", description="立体图形类型: cube/cylinder/cone/sphere/tetrahedron")
+
+@app.post("/api/geo/projection")
+@app.post("/api/projection")
+async def process_projection(req: ProjectionRequest):
+    """选择立体图形，返回三视图、核心描述和 SVG 图像"""
+    result = projection_module.calculate_and_plot(req.shape)
+    if "error" in result:
+        raise HTTPException(status_code=400, detail=result["error"])
+    return result
+
+
+# =====================================================================
+# 📈 模块五：指数函数
+# =====================================================================
+class ExponentialRequest(BaseModel):
+    a: float = Field(..., description="底数 a，必须大于 0 且不等于 1")
+    b: float = Field(default=1.0, description="系数 b，必须大于 0")
+
+@app.post("/api/geo/exponential")
+@app.post("/api/exponential")
+async def process_exponential(req: ExponentialRequest):
+    """接收底数 a 和系数 b，返回解析式、步骤和 SVG 图像"""
+    result = exponential_module.calculate_and_plot(req.a, req.b)
+    if "error" in result:
+        raise HTTPException(status_code=500, detail=result["error"])
+    return result
+
+
+# =====================================================================
+# 🔵 模块二：圆的几何模块
+# =====================================================================
+class CircleRequest(BaseModel):
+    x0: float = Field(..., description="圆心的横坐标 X₀")
+    y0: float = Field(..., description="圆心的纵坐标 Y₀")
+    r: float = Field(..., description="圆的半径 r，必须大于 0")
+
+@app.post("/api/geo/circle")
+@app.post("/api/circle")
+async def process_circle(req: CircleRequest):
+    """接收圆心坐标和半径，返回方程、步骤和 SVG 图像"""
+    if req.r <= 0:
+        raise HTTPException(status_code=400, detail="圆的半径 r 必须大于 0")
+    result = circle_module.calculate_and_plot(req.x0, req.y0, req.r)
+    if "error" in result:
+        raise HTTPException(status_code=500, detail=result["error"])
+    return result
+
+
+# =====================================================================
+# 🔹 模块三：反比例函数模块
+# =====================================================================
+class InverseRequest(BaseModel):
+    k: float = Field(..., description="比例系数 k，不能为 0")
+
+@app.post("/api/geo/inverse")
+@app.post("/api/inverse")
+async def process_inverse(req: InverseRequest):
+    """接收比例系数 k，返回解析式和 SVG 图像"""
+    if abs(req.k) < 1e-8:
+        raise HTTPException(status_code=400, detail="比例系数 k 不能为 0")
+    return inverse_module.calculate_and_plot(req.k)
+
+
+# =====================================================================
+# 📊 模块四：三角函数
+# =====================================================================
+class TrigonometricRequest(BaseModel):
+    func: str = Field(default="sin", description="函数类型: sin/cos/tan")
+    A: float = Field(default=1.0, description="振幅")
+    omega: float = Field(default=1.0, description="角频率")
+    phi: float = Field(default=0.0, description="初相")
+
+@app.post("/api/geo/trigonometric")
+@app.post("/api/trigonometric")
+async def process_trigonometric(req: TrigonometricRequest):
+    if req.A <= 0 or req.omega <= 0:
+        raise HTTPException(status_code=400, detail="振幅和角频率必须大于 0")
+    result = trigonometric_module.calculate_and_plot(
+        req.func, req.A, req.omega, req.phi
+    )
+    if "error" in result:
+        raise HTTPException(status_code=500, detail=result["error"])
+    return result
+
+
+# =====================================================================
+# 🧮 矩阵与线性代数 — 请求模型
+# =====================================================================
+class MatrixTextRequest(BaseModel):
+    matrix: str = Field(..., description="矩阵文本")
+
+class TwoMatrixRequest(BaseModel):
+    A: str = Field(..., description="矩阵 A")
+    B: str = Field(..., description="矩阵 B")
+
+class MatrixScalarRequest(BaseModel):
+    A: str = Field(..., description="矩阵 A")
+    k: str = Field(..., description="标量 k")
+
+class MatrixVectorRequest(BaseModel):
+    A: str = Field(..., description="矩阵 A")
+    b: str = Field(..., description="向量 b")
+
+class VectorsRequest(BaseModel):
+    vectors: str = Field(..., description="向量组")
+
+class VectorsTargetRequest(BaseModel):
+    vectors: str = Field(..., description="向量组")
+    target: str = Field(default="", description="目标向量")
+
+class TwoVectorsRequest(BaseModel):
+    u: str = Field(..., description="向量 u")
+    v: str = Field(..., description="向量 v")
+
+class TwoVectorsetsRequest(BaseModel):
+    basis1: str = Field(..., description="基(Ⅰ)")
+    basis2: str = Field(..., description="基(Ⅱ)")
+
+
+def _la_result(result):
+    if "error" in result:
+        raise HTTPException(status_code=400, detail=result["error"])
+    return result
+
+
+# =====================================================================
+# 🧮 4.1 矩阵的基本运算
+# =====================================================================
+@app.post("/api/la/matrix_add")
+async def process_matrix_add(req: TwoMatrixRequest):
+    return _la_result(la_basic_module.matrix_add(req.A, req.B))
+
+@app.post("/api/la/matrix_scalar_mul")
+async def process_matrix_scalar_mul(req: MatrixScalarRequest):
+    return _la_result(la_basic_module.matrix_scalar_mul(req.A, req.k))
+
+@app.post("/api/la/matrix_mul")
+async def process_matrix_mul(req: TwoMatrixRequest):
+    return _la_result(la_basic_module.matrix_mul(req.A, req.B))
+
+@app.post("/api/la/matrix_inverse")
+async def process_matrix_inverse(req: MatrixTextRequest):
+    return _la_result(la_basic_module.matrix_inverse(req.matrix))
+
+
+# =====================================================================
+# 🧮 4.2 初等变换、秩与线性方程组
+# =====================================================================
+@app.post("/api/la/elementary_transform")
+async def process_elementary_transform(req: MatrixTextRequest):
+    return _la_result(la_echelon_module.elementary_transform(req.matrix))
+
+@app.post("/api/la/matrix_rank")
+async def process_matrix_rank(req: MatrixTextRequest):
+    return _la_result(la_echelon_module.matrix_rank(req.matrix))
+
+@app.post("/api/la/linear_system")
+async def process_linear_system(req: MatrixVectorRequest):
+    return _la_result(la_echelon_module.linear_system(req.A, req.b))
+
+
+# =====================================================================
+# 🧮 4.3 向量组计算
+# =====================================================================
+@app.post("/api/la/linear_combination")
+async def process_linear_combination(req: VectorsTargetRequest):
+    return _la_result(la_vectors_module.linear_combination(req.vectors, req.target))
+
+@app.post("/api/la/linear_dependence")
+async def process_linear_dependence(req: VectorsRequest):
+    return _la_result(la_vectors_module.linear_dependence(req.vectors))
+
+@app.post("/api/la/vector_rank")
+async def process_vector_rank(req: VectorsRequest):
+    return _la_result(la_vectors_module.vector_rank(req.vectors))
+
+@app.post("/api/la/vector_space")
+async def process_vector_space(req: VectorsRequest):
+    return _la_result(la_vectors_module.vector_space(req.vectors))
+
+
+# =====================================================================
+# 🧮 4.4 相似矩阵与二次型
+# =====================================================================
+@app.post("/api/la/inner_product")
+async def process_inner_product(req: TwoVectorsRequest):
+    return _la_result(la_quadratic_form_module.inner_product(req.u, req.v))
+
+@app.post("/api/la/eigen")
+async def process_eigen(req: MatrixTextRequest):
+    return _la_result(la_quadratic_form_module.eigen(req.matrix))
+
+@app.post("/api/la/similarity")
+async def process_similarity(req: MatrixTextRequest):
+    return _la_result(la_quadratic_form_module.similarity(req.matrix))
+
+@app.post("/api/la/quadratic_form_standardize")
+async def process_quadratic_form_standardize(req: MatrixTextRequest):
+    return _la_result(la_quadratic_form_module.quadratic_form_standardize(req.matrix))
+
+@app.post("/api/la/positive_definite")
+async def process_positive_definite(req: MatrixTextRequest):
+    return _la_result(la_quadratic_form_module.positive_definite(req.matrix))
+
+
+# =====================================================================
+# 🧮 4.5 线性空间
+# =====================================================================
+@app.post("/api/la/basis_coordinates")
+async def process_basis_coordinates(req: VectorsTargetRequest):
+    return _la_result(la_space_module.basis_coordinates(req.vectors, req.target))
+
+@app.post("/api/la/change_of_basis")
+async def process_change_of_basis(req: TwoVectorsetsRequest):
+    return _la_result(la_space_module.change_of_basis(req.basis1, req.basis2))
+
+@app.post("/api/la/linear_transform")
+async def process_linear_transform(req: MatrixTextRequest):
+    return _la_result(la_space_module.linear_transform(req.matrix))
