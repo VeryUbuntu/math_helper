@@ -530,9 +530,8 @@ const MathModules = (function() {
         const cat = categories[catName];
         const cbtn = document.createElement('button');
         cbtn.className = 'category-btn';
-        cbtn.textContent = `${cat.icon} ${cat.label}`.trim();
         cbtn.dataset.category = catName;
-        if (cat.color) cbtn.style.setProperty('--cat-color', cat.color);
+        cbtn.innerHTML = `<span class="category-icon">${cat.icon}</span><span class="category-label">${cat.label}</span>`;
         cbtn.onclick = () => this.switchCategory(catName);
         categoryTabsContainer.appendChild(cbtn);
       });
