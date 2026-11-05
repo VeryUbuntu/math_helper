@@ -858,6 +858,7 @@ input[type="text"].input-success {
   .study-grid {
     grid-template-columns: 1fr;
   }
+}
 
 /* ============================================================
    一级学科标签栏（平台化两级标签）
@@ -1026,5 +1027,4 @@ input[type="text"].input-success {
 
 #quick-results {
   overflow-x: auto;
-}
 }
