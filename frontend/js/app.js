@@ -820,7 +820,27 @@ const MathModules = (function() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)
       })
-      .then(res => res.json())
+      .then(async (res) => {
+        // 后端错误统一走 HTTPException → {"detail": ...}；成功才是业务数据。
+        // 在这里归一成 { error }，下游 render() 只认 data.error。
+        let data = {};
+        try {
+          data = await res.json();
+        } catch (e) {
+          data = {};
+        }
+        if (!res.ok) {
+          let detail = data && data.detail;
+          if (Array.isArray(detail)) {
+            // FastAPI 422 校验错误：[{loc, msg, type}, ...]
+            detail = detail.map(d => (d && d.msg) || JSON.stringify(d)).join('；');
+          } else if (detail && typeof detail === 'object') {
+            detail = JSON.stringify(detail);
+          }
+          return { error: detail || `请求失败（HTTP ${res.status}）` };
+        }
+        return data;
+      })
       .then(data => {
         this.render(data, name);
         if (data.error) {
