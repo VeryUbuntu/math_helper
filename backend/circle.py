@@ -56,8 +56,12 @@ class CircleModule:
             r2_str = self._format_value_smart(r_sym ** 2)
 
             # 规范圆的标准方程文本
-            part_x = f"(x - {x0_str})²" if x0_sym > 0 else f"(x + {abs(x0_str)})²" if x0_sym < 0 else "x²"
-            part_y = f"(y - {y0_str})²" if y0_sym > 0 else f"(y + {abs(y0_str)})²" if y0_sym < 0 else "y²"
+            # 注意：abs 必须作用在符号值上，不能作用在已格式化的字符串上
+            # （圆心为负时 abs("-2") 会抛 TypeError）
+            x0_abs_str = self._format_value_smart(abs(x0_sym))
+            y0_abs_str = self._format_value_smart(abs(y0_sym))
+            part_x = f"(x - {x0_str})²" if x0_sym > 0 else f"(x + {x0_abs_str})²" if x0_sym < 0 else "x²"
+            part_y = f"(y - {y0_str})²" if y0_sym > 0 else f"(y + {y0_abs_str})²" if y0_sym < 0 else "y²"
             eq_str = f"{part_x} + {part_y} = {r2_str}"
 
             # 周长和面积的符号文本
@@ -76,14 +80,16 @@ class CircleModule:
             x, y = symbols('x y')
             # 与 X 轴交点 (y=0)
             x_eq = Eq((x - x0_sym)**2 + (0 - y0_sym)**2, r_sym**2)
-            x_roots = solve(x_eq, x)
-            x_intercepts = [float(rt.evalf()) for rt in x_roots if rt.is_real]
+            # solve 可能返回复数根（圆与该轴不相交），必须只保留实根，
+            # 否则下方会把 (-2√6·I, 0) 当成"交点"显示出来
+            x_roots = [rt for rt in solve(x_eq, x) if rt.is_real]
+            x_intercepts = [float(rt.evalf()) for rt in x_roots]
             x_intercepts_str = [self._format_value_smart(rt) for rt in x_roots]
 
             # 与 Y 轴交点 (x=0)
             y_eq = Eq((0 - x0_sym)**2 + (y - y0_sym)**2, r_sym**2)
-            y_roots = solve(y_eq, y)
-            y_intercepts = [float(rt.evalf()) for rt in y_roots if rt.is_real]
+            y_roots = [rt for rt in solve(y_eq, y) if rt.is_real]
+            y_intercepts = [float(rt.evalf()) for rt in y_roots]
             y_intercepts_str = [self._format_value_smart(rt) for rt in y_roots]
 
             steps.append("4. 坐标轴交点计算：")
