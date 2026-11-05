@@ -13,6 +13,8 @@
   uvicorn backend.main:app --host 0.0.0.0 --port 8001 --reload
 """
 
+import threading
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -34,6 +36,19 @@ from backend.la_echelon import LinearAlgebraEchelonModule         # 初等变换
 from backend.la_vectors import LinearAlgebraVectorsModule         # 向量组
 from backend.la_quadratic_form import LinearAlgebraQuadraticFormModule  # 相似矩阵与二次型
 from backend.la_space import LinearAlgebraSpaceModule             # 线性空间
+
+# =====================================================================
+# 绘图锁
+# =====================================================================
+# 六个几何模块内部用的是 matplotlib.pyplot 的全局状态（Gcf + current figure）：
+# plt.subplots() 把新图设为 current，plt.savefig() 存的是「当前」那张。
+# 端点改成普通 def 之后会在线程池里真正并发跑，多个线程同时进出就会串图
+#（A 线程的响应里出现 B 线程的图，而且是合法 SVG，不会报错，只悄悄画错）。
+# 因此出图路径必须串行。
+# 这是「进程内」锁；要真正并行出图，用 uvicorn --workers N 起多进程，
+# 每个进程各有自己的 pyplot 状态和这把锁。
+_PLOT_LOCK = threading.Lock()
+
 
 # =====================================================================
 # 初始化 FastAPI
@@ -81,7 +96,7 @@ la_space_module = LinearAlgebraSpaceModule()
 # 🧭 根路由 — 返回前端的 index.html
 # =====================================================================
 @app.get("/")
-async def read_index():
+def read_index():
     index_path = os.path.join(FRONTEND_DIR, "index.html")
     if os.path.exists(index_path):
         return FileResponse(index_path)
@@ -92,7 +107,7 @@ async def read_index():
 # 🏥 系统健康检查
 # =====================================================================
 @app.get("/health")
-async def health_check():
+def health_check():
     return {
         "status": "healthy",
         "modules": ["quadratic", "circle", "inverse", "trigonometric", "exponential", "projection",
@@ -114,11 +129,12 @@ class QuadraticRequest(BaseModel):
 
 @app.post("/api/geo/quadratic")
 @app.post("/api/quadratic")
-async def process_quadratic(req: QuadraticRequest):
+def process_quadratic(req: QuadraticRequest):
     """接收 a, b, c，返回解题步骤和 SVG 图像"""
     if abs(req.a) < 1e-8:
         raise HTTPException(status_code=400, detail="系数 a 不能为 0，否则不是二次方程/函数")
-    result = quadratic_module.solve_and_plot(req.a, req.b, req.c)
+    with _PLOT_LOCK:
+        result = quadratic_module.solve_and_plot(req.a, req.b, req.c)
     if "error" in result:
         raise HTTPException(status_code=500, detail=result["error"])
     return result
@@ -132,9 +148,10 @@ class ProjectionRequest(BaseModel):
 
 @app.post("/api/geo/projection")
 @app.post("/api/projection")
-async def process_projection(req: ProjectionRequest):
+def process_projection(req: ProjectionRequest):
     """选择立体图形，返回三视图、核心描述和 SVG 图像"""
-    result = projection_module.calculate_and_plot(req.shape)
+    with _PLOT_LOCK:
+        result = projection_module.calculate_and_plot(req.shape)
     if "error" in result:
         raise HTTPException(status_code=400, detail=result["error"])
     return result
@@ -149,9 +166,10 @@ class ExponentialRequest(BaseModel):
 
 @app.post("/api/geo/exponential")
 @app.post("/api/exponential")
-async def process_exponential(req: ExponentialRequest):
+def process_exponential(req: ExponentialRequest):
     """接收底数 a 和系数 b，返回解析式、步骤和 SVG 图像"""
-    result = exponential_module.calculate_and_plot(req.a, req.b)
+    with _PLOT_LOCK:
+        result = exponential_module.calculate_and_plot(req.a, req.b)
     if "error" in result:
         raise HTTPException(status_code=500, detail=result["error"])
     return result
@@ -167,11 +185,12 @@ class CircleRequest(BaseModel):
 
 @app.post("/api/geo/circle")
 @app.post("/api/circle")
-async def process_circle(req: CircleRequest):
+def process_circle(req: CircleRequest):
     """接收圆心坐标和半径，返回方程、步骤和 SVG 图像"""
     if req.r <= 0:
         raise HTTPException(status_code=400, detail="圆的半径 r 必须大于 0")
-    result = circle_module.calculate_and_plot(req.x0, req.y0, req.r)
+    with _PLOT_LOCK:
+        result = circle_module.calculate_and_plot(req.x0, req.y0, req.r)
     if "error" in result:
         raise HTTPException(status_code=500, detail=result["error"])
     return result
@@ -185,11 +204,12 @@ class InverseRequest(BaseModel):
 
 @app.post("/api/geo/inverse")
 @app.post("/api/inverse")
-async def process_inverse(req: InverseRequest):
+def process_inverse(req: InverseRequest):
     """接收比例系数 k，返回解析式和 SVG 图像"""
     if abs(req.k) < 1e-8:
         raise HTTPException(status_code=400, detail="比例系数 k 不能为 0")
-    return inverse_module.calculate_and_plot(req.k)
+    with _PLOT_LOCK:
+        return inverse_module.calculate_and_plot(req.k)
 
 
 # =====================================================================
@@ -203,12 +223,13 @@ class TrigonometricRequest(BaseModel):
 
 @app.post("/api/geo/trigonometric")
 @app.post("/api/trigonometric")
-async def process_trigonometric(req: TrigonometricRequest):
+def process_trigonometric(req: TrigonometricRequest):
     if req.A <= 0 or req.omega <= 0:
         raise HTTPException(status_code=400, detail="振幅和角频率必须大于 0")
-    result = trigonometric_module.calculate_and_plot(
-        req.func, req.A, req.omega, req.phi
-    )
+    with _PLOT_LOCK:
+        result = trigonometric_module.calculate_and_plot(
+            req.func, req.A, req.omega, req.phi
+        )
     if "error" in result:
         raise HTTPException(status_code=500, detail=result["error"])
     return result
@@ -258,19 +279,19 @@ def _la_result(result):
 # 🧮 4.1 矩阵的基本运算
 # =====================================================================
 @app.post("/api/la/matrix_add")
-async def process_matrix_add(req: TwoMatrixRequest):
+def process_matrix_add(req: TwoMatrixRequest):
     return _la_result(la_basic_module.matrix_add(req.A, req.B))
 
 @app.post("/api/la/matrix_scalar_mul")
-async def process_matrix_scalar_mul(req: MatrixScalarRequest):
+def process_matrix_scalar_mul(req: MatrixScalarRequest):
     return _la_result(la_basic_module.matrix_scalar_mul(req.A, req.k))
 
 @app.post("/api/la/matrix_mul")
-async def process_matrix_mul(req: TwoMatrixRequest):
+def process_matrix_mul(req: TwoMatrixRequest):
     return _la_result(la_basic_module.matrix_mul(req.A, req.B))
 
 @app.post("/api/la/matrix_inverse")
-async def process_matrix_inverse(req: MatrixTextRequest):
+def process_matrix_inverse(req: MatrixTextRequest):
     return _la_result(la_basic_module.matrix_inverse(req.matrix))
 
 
@@ -278,15 +299,15 @@ async def process_matrix_inverse(req: MatrixTextRequest):
 # 🧮 4.2 初等变换、秩与线性方程组
 # =====================================================================
 @app.post("/api/la/elementary_transform")
-async def process_elementary_transform(req: MatrixTextRequest):
+def process_elementary_transform(req: MatrixTextRequest):
     return _la_result(la_echelon_module.elementary_transform(req.matrix))
 
 @app.post("/api/la/matrix_rank")
-async def process_matrix_rank(req: MatrixTextRequest):
+def process_matrix_rank(req: MatrixTextRequest):
     return _la_result(la_echelon_module.matrix_rank(req.matrix))
 
 @app.post("/api/la/linear_system")
-async def process_linear_system(req: MatrixVectorRequest):
+def process_linear_system(req: MatrixVectorRequest):
     return _la_result(la_echelon_module.linear_system(req.A, req.b))
 
 
@@ -294,19 +315,19 @@ async def process_linear_system(req: MatrixVectorRequest):
 # 🧮 4.3 向量组计算
 # =====================================================================
 @app.post("/api/la/linear_combination")
-async def process_linear_combination(req: VectorsTargetRequest):
+def process_linear_combination(req: VectorsTargetRequest):
     return _la_result(la_vectors_module.linear_combination(req.vectors, req.target))
 
 @app.post("/api/la/linear_dependence")
-async def process_linear_dependence(req: VectorsRequest):
+def process_linear_dependence(req: VectorsRequest):
     return _la_result(la_vectors_module.linear_dependence(req.vectors))
 
 @app.post("/api/la/vector_rank")
-async def process_vector_rank(req: VectorsRequest):
+def process_vector_rank(req: VectorsRequest):
     return _la_result(la_vectors_module.vector_rank(req.vectors))
 
 @app.post("/api/la/vector_space")
-async def process_vector_space(req: VectorsRequest):
+def process_vector_space(req: VectorsRequest):
     return _la_result(la_vectors_module.vector_space(req.vectors))
 
 
@@ -314,23 +335,23 @@ async def process_vector_space(req: VectorsRequest):
 # 🧮 4.4 相似矩阵与二次型
 # =====================================================================
 @app.post("/api/la/inner_product")
-async def process_inner_product(req: TwoVectorsRequest):
+def process_inner_product(req: TwoVectorsRequest):
     return _la_result(la_quadratic_form_module.inner_product(req.u, req.v))
 
 @app.post("/api/la/eigen")
-async def process_eigen(req: MatrixTextRequest):
+def process_eigen(req: MatrixTextRequest):
     return _la_result(la_quadratic_form_module.eigen(req.matrix))
 
 @app.post("/api/la/similarity")
-async def process_similarity(req: MatrixTextRequest):
+def process_similarity(req: MatrixTextRequest):
     return _la_result(la_quadratic_form_module.similarity(req.matrix))
 
 @app.post("/api/la/quadratic_form_standardize")
-async def process_quadratic_form_standardize(req: MatrixTextRequest):
+def process_quadratic_form_standardize(req: MatrixTextRequest):
     return _la_result(la_quadratic_form_module.quadratic_form_standardize(req.matrix))
 
 @app.post("/api/la/positive_definite")
-async def process_positive_definite(req: MatrixTextRequest):
+def process_positive_definite(req: MatrixTextRequest):
     return _la_result(la_quadratic_form_module.positive_definite(req.matrix))
 
 
@@ -338,13 +359,13 @@ async def process_positive_definite(req: MatrixTextRequest):
 # 🧮 4.5 线性空间
 # =====================================================================
 @app.post("/api/la/basis_coordinates")
-async def process_basis_coordinates(req: VectorsTargetRequest):
+def process_basis_coordinates(req: VectorsTargetRequest):
     return _la_result(la_space_module.basis_coordinates(req.vectors, req.target))
 
 @app.post("/api/la/change_of_basis")
-async def process_change_of_basis(req: TwoVectorsetsRequest):
+def process_change_of_basis(req: TwoVectorsetsRequest):
     return _la_result(la_space_module.change_of_basis(req.basis1, req.basis2))
 
 @app.post("/api/la/linear_transform")
-async def process_linear_transform(req: MatrixTextRequest):
+def process_linear_transform(req: MatrixTextRequest):
     return _la_result(la_space_module.linear_transform(req.matrix))
