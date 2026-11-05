@@ -319,6 +319,7 @@ class ProjectionModule:
 
     def calculate_and_plot(self, shape: str) -> Dict:
         """根据立体图形类型生成三视图"""
+        fig = None
         try:
             shape = shape.strip().lower()
             valid_shapes = {
@@ -376,7 +377,6 @@ class ProjectionModule:
             features = view_features[shape]
 
             # 绘图
-            plt.clf()
             fig = plt.figure(figsize=(14, 7))
 
             # 根据图形类型调用对应的绘图函数
@@ -443,3 +443,7 @@ class ProjectionModule:
             import traceback
             print(traceback.format_exc())
             return {"error": f"投影模块内部错误: {str(e)}"}
+        finally:
+            # 成功与异常路径都必须释放 figure：pyplot 全局管理器会一直持有未关闭的 Figure
+            if fig is not None:
+                plt.close(fig)

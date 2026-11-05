@@ -36,6 +36,7 @@ class CircleModule:
             return str(round(val, 4))
 
     def calculate_and_plot(self, x0: float, y0: float, r_val: float) -> Dict:
+        fig = None
         try:
             if r_val <= 0:
                 return {"error": "半径 r 必须大于 0"}
@@ -97,7 +98,6 @@ class CircleModule:
             steps.append(f"   令 x=0，得与 Y 轴交点：{', '.join([f'(0, {s})' for s in y_intercepts_str]) if y_intercepts_str else '无交点'}")
 
             # 3. 开始绘图
-            plt.clf()
             fig, ax = plt.subplots(figsize=(8, 8))
 
             # 设定视窗范围，圆心四周留出 1.5 倍半径的均匀空间
@@ -166,3 +166,7 @@ class CircleModule:
             import traceback
             print(traceback.format_exc())
             return {"error": f"圆模块内部错误: {str(e)}"}
+        finally:
+            # 成功与异常路径都必须释放 figure：pyplot 全局管理器会一直持有未关闭的 Figure
+            if fig is not None:
+                plt.close(fig)

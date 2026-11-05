@@ -58,6 +58,7 @@ class QuadraticModule:
             return self._format_root_to_math_str(val)
 
     def solve_and_plot(self, a: float, b: float, c: float) -> Dict:
+        fig = None
         try:
             if abs(a) < 1e-8:
                 return {"error": "a 不能为0，否则不是二次方程"}
@@ -153,7 +154,6 @@ class QuadraticModule:
             x_vals = np.linspace(xmin, xmax, 400)
             y_vals = a * x_vals**2 + b * x_vals + c
             
-            plt.clf() 
             fig, ax = plt.subplots(figsize=(8, 8))
             
             ax.set_xlim(xmin, xmax)
@@ -214,3 +214,8 @@ class QuadraticModule:
             import traceback
             print(traceback.format_exc())
             return {"error": f"系统内部计算错误: {str(e)}"}
+        finally:
+            # 成功与异常路径都必须释放 figure：pyplot 全局管理器会一直持有未关闭的 Figure
+            if fig is not None:
+                plt.close(fig)
+

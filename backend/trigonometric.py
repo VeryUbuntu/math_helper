@@ -53,6 +53,7 @@ class TrigonometricModule:
         return f"{round(val, 4)}"
 
     def calculate_and_plot(self, func: str, A: float, omega: float, phi: float) -> Dict:
+        fig = None
         try:
             if A <= 0:
                 return {"error": "振幅 A 必须大于 0"}
@@ -144,7 +145,6 @@ class TrigonometricModule:
                 steps.append("7. 奇偶性：正切函数是奇函数，关于原点对称")
 
             # 绘图
-            plt.clf()
             fig, ax = plt.subplots(figsize=(10, 7))
 
             # 自适应视窗
@@ -257,3 +257,7 @@ class TrigonometricModule:
             import traceback
             print(traceback.format_exc())
             return {"error": f"三角函数模块内部错误: {str(e)}"}
+        finally:
+            # 成功与异常路径都必须释放 figure：pyplot 全局管理器会一直持有未关闭的 Figure
+            if fig is not None:
+                plt.close(fig)

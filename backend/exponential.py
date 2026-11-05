@@ -24,6 +24,7 @@ class ExponentialModule:
         return f"{round(val, 4)}"
 
     def calculate_and_plot(self, a: float, b: float) -> Dict:
+        fig = None
         try:
             if a <= 0 or abs(a - 1.0) < 1e-8:
                 return {"error": "底数 a 必须大于 0 且不等于 1"}
@@ -68,7 +69,6 @@ class ExponentialModule:
                 steps.append("   当 x → +∞ 时，y → 0，图像无限逼近 x 轴但不相交")
 
             # 绘图
-            plt.clf()
             fig, ax = plt.subplots(figsize=(10, 7))
 
             # ⭐ 使用固定视窗范围 [-6, 6] x [-1, 10]
@@ -169,3 +169,7 @@ class ExponentialModule:
             import traceback
             print(traceback.format_exc())
             return {"error": f"指数函数模块内部错误: {str(e)}"}
+        finally:
+            # 成功与异常路径都必须释放 figure：pyplot 全局管理器会一直持有未关闭的 Figure
+            if fig is not None:
+                plt.close(fig)

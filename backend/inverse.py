@@ -23,6 +23,7 @@ class InverseModule:
             return str(val)
 
     def calculate_and_plot(self, k_val: float) -> Dict:
+        fig = None
         try:
             if abs(k_val) < 1e-8:
                 return {"error": "比例系数 k 不能为 0，否则不是反比例函数"}
@@ -43,7 +44,6 @@ class InverseModule:
             ]
 
             # 2. 绘图
-            plt.clf()
             fig, ax = plt.subplots(figsize=(8, 8))
 
             # 视窗自适应：根据 k 的大小动态决定跨度
@@ -100,3 +100,8 @@ class InverseModule:
             }
         except Exception as e:
             return {"error": f"反比例模块错误: {str(e)}"}
+        finally:
+            # 成功与异常路径都必须释放 figure：pyplot 全局管理器会一直持有未关闭的 Figure
+            if fig is not None:
+                plt.close(fig)
+
