@@ -38,6 +38,7 @@ from backend.la_vectors import LinearAlgebraVectorsModule         # 向量组
 from backend.la_quadratic_form import LinearAlgebraQuadraticFormModule  # 相似矩阵与二次型
 from backend.la_space import LinearAlgebraSpaceModule             # 线性空间
 from backend.algebra_expressions import AlgebraExpressionsModule   # 初中代数（整式/分式/二次根式）
+from backend.equations import EquationsModule                     # 初中代数（方程与不等式）
 
 # =====================================================================
 # 绘图锁
@@ -111,6 +112,7 @@ la_vectors_module = LinearAlgebraVectorsModule()
 la_quadratic_form_module = LinearAlgebraQuadraticFormModule()
 la_space_module = LinearAlgebraSpaceModule()
 algebra_expressions_module = AlgebraExpressionsModule()
+equations_module = EquationsModule()
 
 
 # =====================================================================
@@ -133,6 +135,7 @@ def health_check():
         "status": "healthy",
         "modules": ["quadratic", "circle", "inverse", "trigonometric", "exponential", "projection",
                     "polynomial", "rational", "radical",
+                    "linear_equation", "linear_system2", "linear_inequality",
                     "matrix_add", "matrix_scalar_mul", "matrix_mul", "matrix_inverse",
                     "elementary_transform", "matrix_rank", "linear_system",
                     "linear_combination", "linear_dependence", "vector_rank", "vector_space",
@@ -292,6 +295,35 @@ def process_rational(req: RationalRequest):
 @app.post("/api/radical")
 def process_radical(req: RadicalRequest):
     return _result_or_400(algebra_expressions_module.radical(req.expr, req.mode))
+
+
+# =====================================================================
+# 🧮 初中代数（二）— 方程与不等式
+# =====================================================================
+class LinearEquationRequest(BaseModel):
+    equation: str = Field(..., description="一元一次方程")
+
+class LinearSystem2Request(BaseModel):
+    eq1: str = Field(..., description="方程①")
+    eq2: str = Field(..., description="方程②")
+
+class LinearInequalityRequest(BaseModel):
+    ineq1: str = Field(..., description="不等式①")
+    ineq2: str = Field(default="", description="不等式②（可留空）")
+
+
+@app.post("/api/linear_equation")
+def process_linear_equation(req: LinearEquationRequest):
+    return _result_or_400(equations_module.linear_equation(req.equation))
+
+@app.post("/api/linear_system2")
+def process_linear_system2(req: LinearSystem2Request):
+    return _result_or_400(equations_module.linear_system2(req.eq1, req.eq2))
+
+@app.post("/api/linear_inequality")
+def process_linear_inequality(req: LinearInequalityRequest):
+    with _PLOT_LOCK:
+        return _result_or_400(equations_module.linear_inequality(req.ineq1, req.ineq2))
 
 
 # =====================================================================
