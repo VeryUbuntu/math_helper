@@ -82,6 +82,8 @@ MathModules.register({
     { id: 'ineq2', label: '不等式②（可留空）=', defaultValue: '', optional: true, placeholder: '留空则解单个不等式' }
   ],
   validateInput(inputEl) {
+    // 不等式②可留空；其余非空即可（格式交给后端解析）
+    if (inputEl.id === 'input-linear_inequality-ineq2') return true;
     return inputEl.value.trim() ? true : '请输入不等式';
   },
   quickResultsFields: [
