@@ -42,7 +42,7 @@ def fmt_expr(e):
     """把 SymPy 表达式格式化为中学生习惯的文本。"""
     s = str(e)
     s = s.replace("sqrt", "√").replace("**", "^").replace("*", "")
-    s = s.replace("I", "i")
+    s = s.replace("I", "i").replace("pi", "π")
     s = re.sub(r"√\((\d+)\)", r"√\1", s)  # √(3) -> √3
     return s
 

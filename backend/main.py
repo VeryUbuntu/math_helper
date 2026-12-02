@@ -39,6 +39,10 @@ from backend.la_quadratic_form import LinearAlgebraQuadraticFormModule  # 相似
 from backend.la_space import LinearAlgebraSpaceModule             # 线性空间
 from backend.algebra_expressions import AlgebraExpressionsModule   # 初中代数（整式/分式/二次根式）
 from backend.equations import EquationsModule                     # 初中代数（方程与不等式）
+from backend.linear_function import LinearFunctionModule           # 一次函数
+from backend.coordinate import CoordinateModule                     # 平面直角坐标系
+from backend.right_triangle import RightTriangleModule             # 锐角三角函数/解直角三角形
+from backend.circle_calc import CircleCalcModule                   # 弧长/扇形/圆锥
 
 # =====================================================================
 # 绘图锁
@@ -113,6 +117,10 @@ la_quadratic_form_module = LinearAlgebraQuadraticFormModule()
 la_space_module = LinearAlgebraSpaceModule()
 algebra_expressions_module = AlgebraExpressionsModule()
 equations_module = EquationsModule()
+linear_function_module = LinearFunctionModule()
+coordinate_module = CoordinateModule()
+right_triangle_module = RightTriangleModule()
+circle_calc_module = CircleCalcModule()
 
 
 # =====================================================================
@@ -136,6 +144,7 @@ def health_check():
         "modules": ["quadratic", "circle", "inverse", "trigonometric", "exponential", "projection",
                     "polynomial", "rational", "radical",
                     "linear_equation", "linear_system2", "linear_inequality",
+                    "linear_function", "coordinate", "right_triangle", "circle_calc",
                     "matrix_add", "matrix_scalar_mul", "matrix_mul", "matrix_inverse",
                     "elementary_transform", "matrix_rank", "linear_system",
                     "linear_combination", "linear_dependence", "vector_rank", "vector_space",
@@ -324,6 +333,54 @@ def process_linear_system2(req: LinearSystem2Request):
 def process_linear_inequality(req: LinearInequalityRequest):
     with _PLOT_LOCK:
         return _result_or_400(equations_module.linear_inequality(req.ineq1, req.ineq2))
+
+
+# =====================================================================
+# 🧮 初中函数与几何（一）— 一次函数/坐标系/锐角三角函数/圆的计算
+# =====================================================================
+class LinearFunctionRequest(BaseModel):
+    k: float = Field(..., description="斜率")
+    b: float = Field(default=0.0, description="截距")
+
+class CoordinateRequest(BaseModel):
+    x: float = Field(..., description="横坐标")
+    y: float = Field(..., description="纵坐标")
+
+class RightTriangleRequest(BaseModel):
+    mode: str = Field(default="values", description="values / solve")
+    angle: float = Field(default=30.0, description="锐角（度）")
+    a: float = Field(default=3.0, description="直角边 a")
+    b: float = Field(default=4.0, description="直角边 b")
+
+class CircleCalcRequest(BaseModel):
+    r: float = Field(..., description="半径")
+    n: float = Field(..., description="圆心角（度）")
+    l: float = Field(default=0.0, description="圆锥母线（可留空）")
+
+
+@app.post("/api/linear_function")
+def process_linear_function(req: LinearFunctionRequest):
+    _require_finite(req.k, req.b, label="斜率 k、截距 b")
+    with _PLOT_LOCK:
+        return _result_or_400(linear_function_module.calculate_and_plot(req.k, req.b))
+
+@app.post("/api/coordinate")
+def process_coordinate(req: CoordinateRequest):
+    _require_finite(req.x, req.y, label="横纵坐标")
+    with _PLOT_LOCK:
+        return _result_or_400(coordinate_module.analyze(req.x, req.y))
+
+@app.post("/api/right_triangle")
+def process_right_triangle(req: RightTriangleRequest):
+    _require_finite(req.angle, req.a, req.b, label="角度与直角边")
+    with _PLOT_LOCK:
+        return _result_or_400(right_triangle_module.calculate(req.mode, req.angle, req.a, req.b))
+
+@app.post("/api/circle_calc")
+def process_circle_calc(req: CircleCalcRequest):
+    _require_finite(req.r, req.n, req.l, label="半径、圆心角、母线")
+    with _PLOT_LOCK:
+        return _result_or_400(circle_calc_module.calculate(req.r, req.n, req.l))
 
 
 # =====================================================================
