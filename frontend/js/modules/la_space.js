@@ -15,7 +15,7 @@ MathModules.register({
   inputsAsStrings: true,
   inputs: [
     { id: 'vectors', label: '向量组 α₁…αₙ', type: 'matrix', defaultValue: '1 0\n0 1', placeholder: '每行一个向量' },
-    { id: 'target', label: '目标向量 β（可选）', type: 'vector', defaultValue: '3, 4', placeholder: '逗号或空格分隔，留空则只求基' }
+    { id: 'target', label: '目标向量 β（可选）', type: 'vector', defaultValue: '3, 4', optional: true, placeholder: '逗号或空格分隔，留空则只求基' }
   ],
   quickResultsFields: [
     { label: '维数 dim = ', resolve: (d) => d.dim ?? '-', colorStyle: '#e53e3e' },

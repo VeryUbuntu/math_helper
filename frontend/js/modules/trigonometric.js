@@ -42,9 +42,9 @@ MathModules.register({
   buildRequestBody(inputs) {
     return {
       func: document.getElementById('input-trigonometric-func').value.trim(),
-      A: parseFloat(document.getElementById('input-trigonometric-A').value),
-      omega: parseFloat(document.getElementById('input-trigonometric-omega').value),
-      phi: parseFloat(document.getElementById('input-trigonometric-phi').value)
+      A: MathModules.parseFraction(document.getElementById('input-trigonometric-A').value),
+      omega: MathModules.parseFraction(document.getElementById('input-trigonometric-omega').value),
+      phi: MathModules.parseFraction(document.getElementById('input-trigonometric-phi').value)
     };
   },
 

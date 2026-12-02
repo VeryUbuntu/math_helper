@@ -19,21 +19,27 @@ def _lagrange_reduce(A):
     B = A.copy()
     P = eye(n)
     for k in range(n):
-        # 若对角元为 0，找非零的 B[k][j]（j>k）做变量替换产生平方项
+        # 若对角元为 0，找非零的 B[k][j]（j>k）做变量替换产生平方项。
+        # 替换 x_j = t·y_k + y_j（其余变量不变）后，y_k² 的系数为 2t·a_kj + t²·a_jj；
+        # t 取 1 或 -1 中使该系数非零者，可避免旧实现里系数仍为 0 导致的除零。
         if B[k, k] == 0:
             found = False
             for j in range(k + 1, n):
-                if B[k, j] != 0:
+                a_kj = B[k, j]
+                if a_kj != 0:
+                    a_jj = B[j, j]
+                    t = 1 if (2 * a_kj + a_jj) != 0 else -1
                     T = eye(n)
-                    T[k, k] = 1
-                    T[k, j] = 1
-                    T[j, k] = 1
-                    T[j, j] = -1
+                    T[j, k] = t
                     B = T.T * B * T
                     P = P * T
                     found = True
                     break
             if not found:
+                # 该行/列已全零，无需处理，继续下一个主元
+                continue
+            if B[k, k] == 0:
+                # 理论上前面的 t 选择已保证非零，这里仅作防御
                 continue
         # 消去第 k 行/列除 (k,k) 外的元素
         for j in range(k + 1, n):

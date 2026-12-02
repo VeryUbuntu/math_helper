@@ -59,6 +59,8 @@ class LinearAlgebraSpaceModule:
             B = Matrix.hstack(*vecs2)
             if A.shape != B.shape:
                 return {"error": f"两组基的维数必须一致：基(Ⅰ)为 {A.shape}，基(Ⅱ)为 {B.shape}"}
+            if A.rows != A.cols or B.rows != B.cols:
+                return {"error": f"基必须由 n 个 n 维向量构成（方阵）：基(Ⅰ)为 {A.shape}，基(Ⅱ)为 {B.shape}"}
             if A.det() == 0:
                 return {"error": "基(Ⅰ) 的向量线性相关，不能作为基"}
             if B.det() == 0:

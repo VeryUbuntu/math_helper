@@ -19,6 +19,8 @@ class ExponentialModule:
 
     def _format_value_smart(self, val) -> str:
         """格式化数值显示"""
+        if not math.isfinite(val):
+            return str(val)
         if val == int(val):
             return str(int(val))
         return f"{round(val, 4)}"

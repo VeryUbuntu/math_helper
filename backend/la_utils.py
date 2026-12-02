@@ -7,6 +7,11 @@
 import re
 from sympy import Matrix, sympify
 
+# 输入规模上限：防止粘贴超大矩阵/向量组拖垮单进程服务
+MAX_MATRIX_CELLS = 100   # 矩阵元素总数上限
+MAX_VECTOR_LEN = 20      # 单个向量分量上限
+MAX_VECTORS = 10         # 向量组中向量个数上限
+
 
 def parse_scalar(text):
     """解析标量文本为精确 SymPy 数（支持 2/3、0.5 等）"""
@@ -44,6 +49,9 @@ def parse_matrix(text):
     for i, row in enumerate(data):
         if len(row) != ncols:
             raise ValueError(f"矩阵第 {i+1} 行有 {len(row)} 个元素，与第 1 行的 {ncols} 个不一致")
+    nrows = len(data)
+    if nrows * ncols > MAX_MATRIX_CELLS:
+        raise ValueError(f"矩阵过大：{nrows}×{ncols}，上限 {MAX_MATRIX_CELLS} 个元素")
     return Matrix(data)
 
 
@@ -56,6 +64,8 @@ def parse_vector(text):
     cells = [c for c in cells if c]
     if not cells:
         raise ValueError("向量数据不能为空")
+    if len(cells) > MAX_VECTOR_LEN:
+        raise ValueError(f"向量过长：{len(cells)} 个分量，上限 {MAX_VECTOR_LEN} 个")
     return Matrix([sympify(c, rational=True) for c in cells])
 
 
@@ -70,6 +80,8 @@ def parse_vectors(text):
             vecs.append(parse_vector(p))
     if not vecs:
         raise ValueError("向量组不能为空")
+    if len(vecs) > MAX_VECTORS:
+        raise ValueError(f"向量组过大：{len(vecs)} 个向量，上限 {MAX_VECTORS} 个")
     return vecs
 
 

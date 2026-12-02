@@ -62,11 +62,14 @@ class LinearAlgebraVectorsModule:
                     terms = [f"({fmt(v[i])})α{i+1}" for i in range(n) if v[i] != 0]
                     steps.append("4. 存在非平凡线性关系：")
                     steps.append("   " + " + ".join(terms) + " = 0")
+                    steps.append(f"5. 极大无关组为：{', '.join('α'+str(p+1) for p in pivots)}（按列主元）。")
+                else:
+                    steps.append(f"4. 极大无关组为：{', '.join('α'+str(p+1) for p in pivots)}（按列主元）。")
                 result = "线性相关"
             else:
                 steps.append(f"3. 因为 r(A) = {r} = 向量个数 {n}，向量组线性无关。")
+                steps.append(f"4. 极大无关组为：{', '.join('α'+str(p+1) for p in pivots)}（按列主元）。")
                 result = "线性无关"
-            steps.append(f"4. 极大无关组为：{', '.join('α'+str(p+1) for p in pivots)}（按列主元）。")
             return {"operation": f"线性相关性判定（{result}）", "matrix": matrix_to_list(A), "result": result, "rank": r, "steps": steps}
         except Exception as e:
             return {"error": f"线性相关性判定失败: {str(e)}"}
