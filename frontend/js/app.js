@@ -142,6 +142,11 @@ const MathModules = (function() {
 
       // 矩阵 / 向量输入：前端仅做非空校验，格式合法性交给后端解析
       const inp = mod && mod.inputs ? mod.inputs.find(i => `input-${moduleName}-${i.id}` === inputEl.id) : null;
+      // 可选字段：留空时直接通过（如"目标向量 β（可选）"）
+      if (inp && inp.optional && !inputEl.value.trim()) {
+        this._setSuccess(inputEl);
+        return true;
+      }
       const isMatrix = inputEl.tagName === 'TEXTAREA' || (inp && inp.type === 'matrix');
       const isVector = inp && inp.type === 'vector';
       if (isMatrix || isVector) {
@@ -890,6 +895,11 @@ const MathModules = (function() {
       } else if (data.matrix) {
         document.getElementById('plot-container').innerHTML =
           '<div class="matrix-result-wrap">' + matrixToHTML(data.matrix) + '</div>';
+      } else if (data.result_text) {
+        const safe = String(data.result_text)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        document.getElementById('plot-container').innerHTML =
+          `<div class="result-text-wrap" style="font-size:1.5em;padding:1.2em;text-align:center;word-break:break-word;white-space:pre-wrap;line-height:1.7;">${safe}</div>`;
       } else {
         document.getElementById('plot-container').innerHTML = '<p class="placeholder-text">暂无图像数据</p>';
       }
@@ -945,6 +955,11 @@ const MathModules = (function() {
     formatMatrix(matrix) {
       return matrixToHTML(matrix);
     },
+
+    /**
+     * 解析分数输入（支持 "3/4"、"0.5"），供自定义 buildRequestBody 复用
+     */
+    parseFraction,
 
     /**
      * 获取通知系统引用（供外部调用）

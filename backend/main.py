@@ -21,6 +21,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 import os
+import math
 
 # =====================================================================
 # 导入数学计算模块
@@ -36,6 +37,7 @@ from backend.la_echelon import LinearAlgebraEchelonModule         # 初等变换
 from backend.la_vectors import LinearAlgebraVectorsModule         # 向量组
 from backend.la_quadratic_form import LinearAlgebraQuadraticFormModule  # 相似矩阵与二次型
 from backend.la_space import LinearAlgebraSpaceModule             # 线性空间
+from backend.algebra_expressions import AlgebraExpressionsModule   # 初中代数（整式/分式/二次根式）
 
 # =====================================================================
 # 绘图锁
@@ -49,6 +51,24 @@ from backend.la_space import LinearAlgebraSpaceModule             # 线性空间
 # 每个进程各有自己的 pyplot 状态和这把锁。
 _PLOT_LOCK = threading.Lock()
 
+# 数值输入规模上限：拒绝 Infinity/NaN 与绝对值超限，避免绘图/计算崩溃
+_NUM_LIMIT = 1e6
+
+
+def _require_finite(*vals, label="参数"):
+    """统一拒绝非有限数值与绝对值超限的输入，返回 400。"""
+    if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in vals):
+        raise HTTPException(status_code=400, detail=f"{label}必须是有限数值")
+    if not all(abs(v) <= _NUM_LIMIT for v in vals):
+        raise HTTPException(status_code=400, detail=f"{label}的绝对值不能超过 {_NUM_LIMIT:g}")
+
+
+def _result_or_400(result):
+    """模块返回 {"error": ...} 时统一转成 400（用户输入问题）。"""
+    if "error" in result:
+        raise HTTPException(status_code=400, detail=result["error"])
+    return result
+
 
 # =====================================================================
 # 初始化 FastAPI
@@ -59,7 +79,7 @@ app = FastAPI(title="中学数学学习助手")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -90,6 +110,7 @@ la_echelon_module = LinearAlgebraEchelonModule()
 la_vectors_module = LinearAlgebraVectorsModule()
 la_quadratic_form_module = LinearAlgebraQuadraticFormModule()
 la_space_module = LinearAlgebraSpaceModule()
+algebra_expressions_module = AlgebraExpressionsModule()
 
 
 # =====================================================================
@@ -111,6 +132,7 @@ def health_check():
     return {
         "status": "healthy",
         "modules": ["quadratic", "circle", "inverse", "trigonometric", "exponential", "projection",
+                    "polynomial", "rational", "radical",
                     "matrix_add", "matrix_scalar_mul", "matrix_mul", "matrix_inverse",
                     "elementary_transform", "matrix_rank", "linear_system",
                     "linear_combination", "linear_dependence", "vector_rank", "vector_space",
@@ -131,12 +153,13 @@ class QuadraticRequest(BaseModel):
 @app.post("/api/quadratic")
 def process_quadratic(req: QuadraticRequest):
     """接收 a, b, c，返回解题步骤和 SVG 图像"""
+    _require_finite(req.a, req.b, req.c, label="系数 a、b、c")
     if abs(req.a) < 1e-8:
         raise HTTPException(status_code=400, detail="系数 a 不能为 0，否则不是二次方程/函数")
     with _PLOT_LOCK:
         result = quadratic_module.solve_and_plot(req.a, req.b, req.c)
     if "error" in result:
-        raise HTTPException(status_code=500, detail=result["error"])
+        raise HTTPException(status_code=400, detail=result["error"])
     return result
 
 
@@ -168,10 +191,11 @@ class ExponentialRequest(BaseModel):
 @app.post("/api/exponential")
 def process_exponential(req: ExponentialRequest):
     """接收底数 a 和系数 b，返回解析式、步骤和 SVG 图像"""
+    _require_finite(req.a, req.b, label="底数 a、系数 b")
     with _PLOT_LOCK:
         result = exponential_module.calculate_and_plot(req.a, req.b)
     if "error" in result:
-        raise HTTPException(status_code=500, detail=result["error"])
+        raise HTTPException(status_code=400, detail=result["error"])
     return result
 
 
@@ -187,12 +211,13 @@ class CircleRequest(BaseModel):
 @app.post("/api/circle")
 def process_circle(req: CircleRequest):
     """接收圆心坐标和半径，返回方程、步骤和 SVG 图像"""
+    _require_finite(req.x0, req.y0, req.r, label="圆心坐标 x0、y0 与半径 r")
     if req.r <= 0:
         raise HTTPException(status_code=400, detail="圆的半径 r 必须大于 0")
     with _PLOT_LOCK:
         result = circle_module.calculate_and_plot(req.x0, req.y0, req.r)
     if "error" in result:
-        raise HTTPException(status_code=500, detail=result["error"])
+        raise HTTPException(status_code=400, detail=result["error"])
     return result
 
 
@@ -206,10 +231,14 @@ class InverseRequest(BaseModel):
 @app.post("/api/inverse")
 def process_inverse(req: InverseRequest):
     """接收比例系数 k，返回解析式和 SVG 图像"""
+    _require_finite(req.k, label="比例系数 k")
     if abs(req.k) < 1e-8:
         raise HTTPException(status_code=400, detail="比例系数 k 不能为 0")
     with _PLOT_LOCK:
-        return inverse_module.calculate_and_plot(req.k)
+        result = inverse_module.calculate_and_plot(req.k)
+    if "error" in result:
+        raise HTTPException(status_code=400, detail=result["error"])
+    return result
 
 
 # =====================================================================
@@ -224,6 +253,7 @@ class TrigonometricRequest(BaseModel):
 @app.post("/api/geo/trigonometric")
 @app.post("/api/trigonometric")
 def process_trigonometric(req: TrigonometricRequest):
+    _require_finite(req.A, req.omega, req.phi, label="振幅 A、角频率 ω、初相 φ")
     if req.A <= 0 or req.omega <= 0:
         raise HTTPException(status_code=400, detail="振幅和角频率必须大于 0")
     with _PLOT_LOCK:
@@ -231,8 +261,37 @@ def process_trigonometric(req: TrigonometricRequest):
             req.func, req.A, req.omega, req.phi
         )
     if "error" in result:
-        raise HTTPException(status_code=500, detail=result["error"])
+        raise HTTPException(status_code=400, detail=result["error"])
     return result
+
+
+# =====================================================================
+# 🧮 初中代数（一）— 整式、分式、二次根式
+# =====================================================================
+class PolynomialRequest(BaseModel):
+    expr: str = Field(..., description="整式表达式")
+    mode: str = Field(default="factor", description="factor / expand")
+
+class RationalRequest(BaseModel):
+    expr: str = Field(..., description="分式或分式方程")
+    mode: str = Field(default="simplify", description="simplify / solve")
+
+class RadicalRequest(BaseModel):
+    expr: str = Field(..., description="二次根式")
+    mode: str = Field(default="simplify", description="simplify / rationalize")
+
+
+@app.post("/api/polynomial")
+def process_polynomial(req: PolynomialRequest):
+    return _result_or_400(algebra_expressions_module.polynomial(req.expr, req.mode))
+
+@app.post("/api/rational")
+def process_rational(req: RationalRequest):
+    return _result_or_400(algebra_expressions_module.rational(req.expr, req.mode))
+
+@app.post("/api/radical")
+def process_radical(req: RadicalRequest):
+    return _result_or_400(algebra_expressions_module.radical(req.expr, req.mode))
 
 
 # =====================================================================
